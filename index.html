@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Palm Oil Supply Chain Flow — Indonesia 2022</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<style>
+  :root{
+    --bg:#fbfaf7; --card:#ffffff; --ink:#23211d; --muted:#7a756c; --line:#e7e3db;
+    --c-province:#3f7d3a; --c-mill:#c8862a; --c-exporter:#2f7e8c;
+    --c-group:#5a5ba6; --c-country:#9c4f6b; --c-other:#b8b3a8;
+    --accent:#2f7e8c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:24px 22px 36px}
+
+  header{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+  h1{font-size:21px;font-weight:650;letter-spacing:-.01em;margin:0 0 4px}
+  .sub{font-size:13px;color:var(--muted);margin:0}
+  .sub b{color:var(--ink);font-weight:600}
+
+  /* toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:14px 16px;margin-bottom:12px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:11px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.04em;color:var(--muted)}
+  select{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);
+    border-radius:7px;background:#fff;color:var(--ink);min-width:170px;cursor:pointer}
+  .radios{display:flex;gap:4px;background:#f1eee7;border-radius:8px;padding:3px}
+  .radios button{font:inherit;font-size:12.5px;border:0;background:transparent;
+    color:var(--muted);padding:6px 11px;border-radius:6px;cursor:pointer}
+  .radios button.on{background:#fff;color:var(--ink);font-weight:600;
+    box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;
+    user-select:none;padding-bottom:7px}
+  .toggle input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+  .spacer{flex:1}
+  .reset{font:inherit;font-size:12.5px;color:var(--accent);background:transparent;
+    border:1px solid var(--line);border-radius:7px;padding:7px 12px;cursor:pointer}
+  .reset:hover{background:#f1eee7}
+
+  /* active filter chips */
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin:2px 0 10px;min-height:0}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;
+    background:#fff;border:1px solid var(--line);border-radius:20px;padding:4px 6px 4px 10px}
+  .chip .dot{width:8px;height:8px;border-radius:50%}
+  .chip button{border:0;background:#efece5;border-radius:50%;width:17px;height:17px;
+    line-height:1;cursor:pointer;color:var(--muted);font-size:12px}
+  .chip button:hover{background:#e2ded5;color:var(--ink)}
+
+  .hint{font-size:12px;color:var(--muted);margin:0 0 8px}
+  .hint b{color:var(--ink)}
+
+  .chartcard{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:8px 6px}
+  #chart{width:100%;height:640px}
+  #msg{padding:40px 16px;text-align:center;color:var(--muted);font-size:14px;display:none}
+
+  /* legend */
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:12px 2px 0;font-size:12px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  footer{margin-top:18px;font-size:11.5px;color:var(--muted);line-height:1.5}
+  @media(max-width:640px){#chart{height:560px}select{min-width:140px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Alur Rantai Pasok Kelapa Sawit Indonesia</h1>
+    <p class="sub" id="subtitle">Memuat data…</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="field">
+      <label>Indikator</label>
+      <div class="radios" id="indicator">
+        <button data-ind="vol" class="on">Volume</button>
+        <button data-ind="def">Deforestasi</button>
+        <button data-ind="emi">Emisi</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Provinsi produksi</label>
+      <select id="provSel"><option value="">Semua provinsi</option></select>
+    </div>
+    <div class="field">
+      <label>Negara tujuan</label>
+      <select id="ctySel"><option value="">Semua negara</option></select>
+    </div>
+    <div class="field">
+      <label>Top per kolom</label>
+      <select id="topN">
+        <option value="8">8</option>
+        <option value="12" selected>12</option>
+        <option value="20">20</option>
+        <option value="999">Semua</option>
+      </select>
+    </div>
+    <label class="toggle"><input type="checkbox" id="hideDom" />Sembunyikan domestik</label>
+    <div class="spacer"></div>
+    <button class="reset" id="resetBtn">Reset filter</button>
+  </div>
+
+  <div class="chips" id="chips"></div>
+  <p class="hint"><b>Tip:</b> klik salah satu node untuk memfilter alur yang melewatinya. Klik lagi untuk melepas.</p>
+
+  <div class="chartcard">
+    <div id="chart"></div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="legend">
+    <span><i style="background:var(--c-province)"></i>Provinsi produksi</span>
+    <span><i style="background:var(--c-mill)"></i>Mill group</span>
+    <span><i style="background:var(--c-exporter)"></i>Exporter</span>
+    <span><i style="background:var(--c-group)"></i>Exporter group</span>
+    <span><i style="background:var(--c-country)"></i>Negara tujuan</span>
+  </div>
+
+  <footer>
+    Sumber data: Trase — Indonesia Palm Oil 2022 (composite v1.2.4). Visualisasi memuat lima dimensi rantai pasok.
+    "Lainnya" menggabungkan node di luar Top-N. Nilai eksposur deforestasi/emisi bersifat <i>exposure</i>, bukan emisi yang dapat diatribusikan langsung.
+  </footer>
+</div>
+
+<script>
+/* ====================== KONFIGURASI ====================== */
+const COLS = ['province','mill','exporter','expgroup','country']; // urutan kolom (depth 0..4)
+const COLKEY = { province:'p', mill:'m', exporter:'e', expgroup:'g', country:'c' };
+const COLOR = { province:'#3f7d3a', mill:'#c8862a', exporter:'#2f7e8c',
+                expgroup:'#5a5ba6', country:'#9c4f6b', other:'#b8b3a8' };
+const INDICATORS = {
+  vol:{label:'Volume perdagangan', unit:' ton',   dec:0},
+  def:{label:'Eksposur deforestasi',unit:' ha',    dec:0},
+  emi:{label:'Total eksposur emisi',unit:' tCO₂e', dec:0},
+};
+const SEP = '\u0001';            // pemisah internal id node: "kolom\u0001nama"
+const DOMESTIC = 'INDONESIA';    // nilai negara untuk "domestik"
+
+/* ====================== STATE ====================== */
+let DATA = null;
+const state = {
+  indicator:'vol',
+  hideDom:false,
+  topN:12,
+  sel:{province:new Set(),mill:new Set(),exporter:new Set(),expgroup:new Set(),country:new Set()},
+};
+
+const fmt = (n,dec=0)=> Number(n).toLocaleString('id-ID',{maximumFractionDigits:dec});
+const chart = echarts.init(document.getElementById('chart'),null,{renderer:'svg'});
+
+/* ====================== LOAD DATA ====================== */
+fetch('./data.json')
+  .then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d=>{ DATA = d; init(); })
+  .catch(err=>{
+    document.getElementById('chart').style.display='none';
+    const m=document.getElementById('msg');
+    m.style.display='block';
+    m.innerHTML='Gagal memuat <b>data.json</b>.<br>Pastikan file ini berada di folder yang sama '
+      +'dan halaman dibuka lewat web server (mis. GitHub Pages), bukan dobel-klik file (file://).';
+    document.getElementById('subtitle').textContent='Data gagal dimuat';
+  });
+
+function init(){
+  // isi dropdown provinsi (alfabetis)
+  const provSel=document.getElementById('provSel');
+  DATA.dims.province.slice().sort().forEach(p=>{
+    const o=document.createElement('option');o.value=p;o.textContent=p;provSel.appendChild(o);
+  });
+  // isi dropdown negara, urut berdasar total volume desc
+  const ctotal={};
+  for(let i=0;i<DATA.c.length;i++){
+    const name=DATA.dims.country[DATA.c[i]];
+    ctotal[name]=(ctotal[name]||0)+DATA.vol[i];
+  }
+  const ctySel=document.getElementById('ctySel');
+  Object.keys(ctotal).sort((a,b)=>ctotal[b]-ctotal[a]).forEach(c=>{
+    const o=document.createElement('option');o.value=c;o.textContent=c;ctySel.appendChild(o);
+  });
+
+  // listeners
+  document.getElementById('indicator').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-ind]'); if(!b) return;
+    state.indicator=b.dataset.ind;
+    document.querySelectorAll('#indicator button').forEach(x=>x.classList.toggle('on',x===b));
+    render();
+  });
+  provSel.addEventListener('change',e=>{ setSingle('province',e.target.value); render(); });
+  ctySel.addEventListener('change',e=>{ setSingle('country',e.target.value); render(); });
+  document.getElementById('topN').addEventListener('change',e=>{ state.topN=+e.target.value; render(); });
+  document.getElementById('hideDom').addEventListener('change',e=>{ state.hideDom=e.target.checked; render(); });
+  document.getElementById('resetBtn').addEventListener('click',resetAll);
+
+  chart.on('click',p=>{
+    if(p.dataType!=='node') return;
+    const [col,name]=String(p.data.name).split(SEP);
+    if(name==='__OTHERS__') return;          // node "Lainnya" tidak bisa difilter
+    toggleSel(col,name); render();
+  });
+
+  window.addEventListener('resize',()=>chart.resize());
+  render();
+}
+
+/* ====================== HELPER FILTER ====================== */
+function setSingle(col,val){
+  state.sel[col].clear();
+  if(val) state.sel[col].add(val);
+}
+function toggleSel(col,name){
+  const s=state.sel[col];
+  if(s.has(name)) s.delete(name); else s.add(name);
+  // sinkronkan dropdown
+  if(col==='province') document.getElementById('provSel').value = s.size===1?[...s][0]:'';
+  if(col==='country')  document.getElementById('ctySel').value  = s.size===1?[...s][0]:'';
+}
+function resetAll(){
+  COLS.forEach(c=>state.sel[c].clear());
+  state.hideDom=false; document.getElementById('hideDom').checked=false;
+  document.getElementById('provSel').value='';
+  document.getElementById('ctySel').value='';
+  render();
+}
+
+/* ====================== RENDER ====================== */
+function render(){
+  const ind=state.indicator;
+  const val=DATA[ind];
+  const dims=DATA.dims;
+  const idx={ p:DATA.p,m:DATA.m,e:DATA.e,g:DATA.g,c:DATA.c };
+
+  // total per node per kolom (untuk Top-N) + sum tiap pasangan kolom bersebelahan
+  const colTotal=COLS.map(()=>({}));
+  const pairSum=[{},{},{},{}];   // 4 transisi antar 5 kolom
+  let grandTotal=0;
+
+  for(let i=0;i<val.length;i++){
+    const v=val[i]; if(v<=0) continue;
+    const names=[ dims.province[idx.p[i]], dims.mill[idx.m[i]], dims.exporter[idx.e[i]],
+                  dims.expgroup[idx.g[i]], dims.country[idx.c[i]] ];
+
+    if(state.hideDom && names[4]===DOMESTIC) continue;            // hide domestik
+    let pass=true;                                                // filter seleksi node
+    for(let k=0;k<5;k++){ const s=state.sel[COLS[k]]; if(s.size && !s.has(names[k])){pass=false;break;} }
+    if(!pass) continue;
+
+    grandTotal+=v;
+    for(let k=0;k<5;k++) colTotal[k][names[k]]=(colTotal[k][names[k]]||0)+v;
+    for(let k=0;k<4;k++){
+      const key=names[k]+SEP+names[k+1];
+      pairSum[k][key]=(pairSum[k][key]||0)+v;
+    }
+  }
+
+  // Top-N per kolom -> nama yang tidak masuk dipetakan ke "__OTHERS__"
+  const keep=COLS.map((c,k)=>{
+    const entries=Object.entries(colTotal[k]).sort((a,b)=>b[1]-a[1]);
+    return new Set(entries.slice(0,state.topN).map(e=>e[0]));
+  });
+  const mapName=(k,name)=> keep[k].has(name)?name:'__OTHERS__';
+  const id=(k,name)=> COLS[k]+SEP+name;
+
+  // rangkai links (re-agregasi setelah pemetaan Top-N)
+  const linkAgg={};
+  for(let k=0;k<4;k++){
+    for(const key in pairSum[k]){
+      const [a,b]=key.split(SEP);
+      const sid=id(k,mapName(k,a)), tid=id(k+1,mapName(k+1,b));
+      const lk=sid+SEP+tid;
+      linkAgg[lk]=(linkAgg[lk]||0)+pairSum[k][key];
+    }
+  }
+  // id berbentuk "col\u0001name"; link key = colA SEP nameA SEP colB SEP nameB
+  const links=[], used=new Set();
+  for(const lk in linkAgg){
+    const parts=lk.split(SEP);              // [colA,nameA,colB,nameB]
+    const sid=parts[0]+SEP+parts[1], tid=parts[2]+SEP+parts[3];
+    links.push({source:sid,target:tid,value:Math.round(linkAgg[lk])});
+    used.add(sid); used.add(tid);
+  }
+
+  // nodes (hanya yang terpakai di links)
+  const nodes=[];
+  used.forEach(nid=>{
+    const [col,name]=nid.split(SEP);
+    const depth=COLS.indexOf(col);
+    const isOther=name==='__OTHERS__';
+    nodes.push({
+      name:nid, depth,
+      itemStyle:{color: isOther?COLOR.other:COLOR[col], borderColor:'transparent'},
+    });
+  });
+
+  // tinggi dinamis sesuai jumlah node terbanyak per kolom
+  const perCol=[0,0,0,0,0]; nodes.forEach(n=>perCol[n.depth]++);
+  const maxCol=Math.max(...perCol,1);
+  const h=Math.max(560, maxCol*26+120);
+  const el=document.getElementById('chart');
+  el.style.height=h+'px'; chart.resize();
+
+  // subtitle
+  const I=INDICATORS[ind];
+  document.getElementById('subtitle').innerHTML=
+    `${I.label} &middot; Indonesia 2022 &middot; total <b>${fmt(grandTotal,I.dec)}${I.unit}</b>`;
+
+  renderChips();
+
+  if(!nodes.length){
+    chart.clear();
+    return;
+  }
+
+  chart.setOption({
+    tooltip:{trigger:'item',triggerOn:'mousemove',confine:true,
+      backgroundColor:'#fff',borderColor:'#e7e3db',
+      textStyle:{color:'#23211d',fontSize:12},
+      formatter:p=>{
+        if(p.dataType==='edge'){
+          const s=p.data.source.split(SEP)[1], t=p.data.target.split(SEP)[1];
+          return `${dispName(s)} &rarr; ${dispName(t)}<br/><b>${fmt(p.data.value,I.dec)}</b>${I.unit}`;
+        }
+        return '<b>'+dispName(p.name.split(SEP)[1])+'</b>';
+      }},
+    series:[{
+      type:'sankey', data:nodes, links:links,
+      emphasis:{focus:'adjacency'},
+      nodeAlign:'justify', nodeGap:12, nodeWidth:13, draggable:false,
+      label:{color:'#23211d',fontSize:11.5,formatter:p=>dispName(p.name.split(SEP)[1])},
+      lineStyle:{color:'gradient',opacity:.34,curveness:.5},
+      left:6,right:6,top:10,bottom:10,
+    }]
+  },true);
+}
+
+function dispName(name){ return name==='__OTHERS__' ? 'Lainnya' : name; }
+
+/* chip filter aktif */
+function renderChips(){
+  const box=document.getElementById('chips'); box.innerHTML='';
+  COLS.forEach(col=>{
+    state.sel[col].forEach(name=>{
+      const chip=document.createElement('span'); chip.className='chip';
+      chip.innerHTML=`<span class="dot" style="background:${COLOR[col]}"></span>${name}`;
+      const x=document.createElement('button'); x.textContent='\u00d7';
+      x.onclick=()=>{ toggleSel(col,name); render(); };
+      chip.appendChild(x); box.appendChild(chip);
+    });
+  });
+}
+</script>
+</body>
+</html>
